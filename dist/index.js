@@ -37581,7 +37581,7 @@ const TYPE_TO = -1;
 
 /**
  * get type
- * @param {*} o - object to check
+ * @param {object} o - object to check
  * @returns {string} - type of object
  */
 const getType = o =>
@@ -37589,7 +37589,7 @@ const getType = o =>
 
 /**
  * is string
- * @param {*} o - object to check
+ * @param {object} o - object to check
  * @returns {boolean} - result
  */
 const isString = o => typeof o === 'string' || o instanceof String;
@@ -37612,8 +37612,7 @@ const PRE_PART = `(?:${ALPHA_NUM}|${INT})`;
 const PRE = `${PRE_PART}(?:\\.${PRE_PART})*`;
 const BUILD_PART = `(?:${ALPHA_NUM}|\\d+)`;
 const BUILD = `${BUILD_PART}(?:\\.${BUILD_PART})*`;
-const SEMVER =
-  `((?:${INT})(?:\\.(?:${INT})){2})(?:-(${PRE}))?(?:\\+(${BUILD}))?`;
+const SEMVER = `((?:${INT})(?:\\.(?:${INT})){2})(?:-(${PRE}))?(?:\\+(${BUILD}))?`;
 const REGEXP_INT = new RegExp(`^(?:${INT})$`);
 const REGEXP_SEMVER = new RegExp(`^v?${SEMVER}$`, 'i');
 const REGEXP_SEMVER_STRICT = new RegExp(`^${SEMVER}$`, 'i');
@@ -37686,10 +37685,10 @@ const compareSemVer = (version, base, strict = false) => {
   if (!isString(base)) {
     throw new TypeError(`Expected String but got ${getType(base)}.`);
   }
-  if (!isValidSemVer(version, !!strict)) {
+  if (!isValidSemVer(version, strict)) {
     throw new Error(`Invalid version string: ${version}`);
   }
-  if (!isValidSemVer(base, !!strict)) {
+  if (!isValidSemVer(base, strict)) {
     throw new Error(`Invalid version string: ${base}`);
   }
   let result;
@@ -37699,10 +37698,12 @@ const compareSemVer = (version, base, strict = false) => {
     const reg = strict ? REGEXP_SEMVER_STRICT : REGEXP_SEMVER;
     const [, vRel, vPre] = version.match(reg);
     const [, bRel, bPre] = base.match(reg);
-    const [vMajor, vMinor, vPatch] =
-      vRel.split('.').map(part => parseVersionPart(part));
-    const [bMajor, bMinor, bPatch] =
-      bRel.split('.').map(part => parseVersionPart(part));
+    const [vMajor, vMinor, vPatch] = vRel
+      .split('.')
+      .map(part => parseVersionPart(part));
+    const [bMajor, bMinor, bPatch] = bRel
+      .split('.')
+      .map(part => parseVersionPart(part));
     if (vMajor > bMajor) {
       result = 1;
     } else if (vMajor < bMajor) {
@@ -37722,24 +37723,27 @@ const compareSemVer = (version, base, strict = false) => {
     } else if (vPre && !bPre) {
       result = -1;
     } else {
-      const vPreParts = vPre.split('.').map(part =>
-        parseVersionPart(part, true)
-      );
-      const bPreParts = bPre.split('.').map(part =>
-        parseVersionPart(part, true)
-      );
+      const vPreParts = vPre
+        .split('.')
+        .map(part => parseVersionPart(part, true));
+      const bPreParts = bPre
+        .split('.')
+        .map(part => parseVersionPart(part, true));
       const l = Math.max(vPreParts.length, bPreParts.length);
       let i = 0;
       while (i < l) {
         const vPart = vPreParts[i];
         const bPart = bPreParts[i];
-        if ((vPart && !bPart) || (isString(vPart) && Number.isInteger(bPart))) {
+        if (vPart === undefined && bPart !== undefined) {
+          result = -1;
+        } else if (vPart !== undefined && bPart === undefined) {
           result = 1;
-        } else if ((!vPart && bPart) ||
-                   (Number.isInteger(vPart) && isString(bPart))) {
+        } else if (isString(vPart) && Number.isInteger(bPart)) {
+          result = 1;
+        } else if (Number.isInteger(vPart) && isString(bPart)) {
           result = -1;
         } else if (vPart !== bPart && isString(vPart) && isString(bPart)) {
-          result = vPart.localeCompare(bPart);
+          result = vPart < bPart ? -1 : 1;
         } else if (Number.isInteger(vPart) && Number.isInteger(bPart)) {
           if (vPart > bPart) {
             result = 1;
@@ -37767,7 +37771,7 @@ const parseSemVer = (version, strict = false) => {
   if (!isString(version)) {
     throw new TypeError(`Expected String but got ${getType(version)}.`);
   }
-  const matches = isValidSemVer(version, !!strict);
+  const matches = isValidSemVer(version, strict);
   let major, minor, patch, pre, build;
   if (matches) {
     const reg = strict ? REGEXP_SEMVER_STRICT : REGEXP_SEMVER;
@@ -37781,13 +37785,20 @@ const parseSemVer = (version, strict = false) => {
     }
   }
   return {
-    version, matches, major, minor, patch, pre, build
+    version,
+    matches,
+    major,
+    minor,
+    patch,
+    pre,
+    build
   };
 };
 
 /* async wrappers */
 /**
  * compare SemVer (async)
+ * @deprecated
  * @param {string} version - version string
  * @param {string} base - base version string to compare from
  * @param {boolean} [strict] - reject 'v' prefixed
@@ -37803,6 +37814,7 @@ const compareSemVerAsync = async (version, base, strict = false) => {
 
 /**
  * is valid SemVer string (async)
+ * @deprecated
  * @param {string} version - version string
  * @param {boolean} [strict] - reject 'v' prefixed
  * @returns {Promise.<boolean>} - result
@@ -37814,6 +37826,7 @@ const isValidSemVerAsync = async (version, strict = false) => {
 
 /**
  * parse SemVer string (async)
+ * @deprecated
  * @param {string} version - version string
  * @param {boolean} [strict] - reject 'v' prefixed
  * @returns {Promise.<SemVerObject>} - result
@@ -37823,7 +37836,14 @@ const parseSemVerAsync = async (version, strict = false) => {
   return res;
 };
 
-/* export async functions */
+/**
+ * export async functions
+ * @deprecated This asynchronous API is deprecated and will be removed in a
+ * future major release.
+ * Please use the synchronous counterparts (e.g., `compareSemVer`) instead.
+ * Since the underlying implementation is purely synchronous, these async
+ * wrappers provide no performance benefit.
+ */
 const promises = {
   compareSemVer: compareSemVerAsync,
   isValidSemVer: isValidSemVerAsync,
